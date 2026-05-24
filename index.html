@@ -1,0 +1,1612 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=1280" />
+<title>Оркестратор команд — прототип</title>
+<style>
+  :root{
+    --bg:#f7f7f4;
+    --surface:#ffffff;
+    --surface-2:#f4f4f0;
+    --surface-3:#ecece6;
+    --border:rgba(15,15,10,.08);
+    --border-strong:rgba(15,15,10,.14);
+    --text:#0e0e0b;
+    --muted:#6b6b63;
+    --soft:#9c9c92;
+    --accent:#1a4d3a;
+    --accent-2:#266b54;
+    --accent-soft:#e6efe9;
+    --warn:#a85b07;
+    --warn-soft:#fbeedb;
+    --danger:#a8231d;
+    --danger-soft:#fbe6e3;
+    --ok:#1d6f3e;
+    --ok-soft:#e3f0e7;
+    --info:#2b4f7a;
+    --info-soft:#e4ecf5;
+    --radius:12px;
+    --radius-sm:8px;
+    --shadow:0 1px 0 rgba(15,15,10,.04), 0 1px 2px rgba(15,15,10,.04);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,"Inter","SF Pro Display","Segoe UI",system-ui,sans-serif;
+    font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+  button{font:inherit;color:inherit;cursor:pointer;border:0;background:transparent}
+  a{color:inherit}
+  .app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+
+  /* ---------- SIDEBAR ---------- */
+  aside.sidebar{
+    background:var(--surface-2);
+    border-right:1px solid var(--border);
+    padding:18px 14px;
+    display:flex;flex-direction:column;gap:8px;
+    position:sticky;top:0;height:100vh;
+  }
+  .brand{display:flex;align-items:center;gap:10px;padding:6px 8px;margin-bottom:10px}
+  .brand-mark{width:30px;height:30px;border-radius:8px;background:var(--accent);
+    display:grid;place-items:center;color:#fff;font-weight:600;letter-spacing:.5px;font-size:13px}
+  .brand-name{font-weight:600;letter-spacing:-.01em}
+  .brand-sub{font-size:11px;color:var(--soft);margin-top:1px}
+  .nav-group{margin-top:6px}
+  .nav-label{font-size:11px;color:var(--soft);text-transform:uppercase;letter-spacing:.06em;padding:6px 10px;margin-top:4px}
+  .nav-item{
+    display:flex;align-items:center;gap:10px;
+    padding:7px 10px;border-radius:8px;cursor:pointer;
+    color:var(--text);font-size:13.5px;user-select:none;
+    transition:background .12s ease;
+  }
+  .nav-item:hover{background:rgba(15,15,10,.045)}
+  .nav-item.active{background:#fff;box-shadow:var(--shadow);font-weight:500}
+  .nav-item .ico{width:16px;height:16px;color:var(--muted);flex-shrink:0}
+  .nav-item.active .ico{color:var(--accent)}
+  .nav-item .badge{margin-left:auto;background:var(--accent);color:#fff;font-size:10.5px;
+    border-radius:999px;padding:1px 7px;font-weight:500}
+  .nav-item .dot{margin-left:auto;width:6px;height:6px;border-radius:50%;background:var(--warn)}
+  .sidebar-footer{margin-top:auto;padding:10px;border-top:1px solid var(--border);
+    display:flex;align-items:center;gap:10px}
+  .avatar{width:30px;height:30px;border-radius:50%;background:var(--accent);
+    color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600;flex-shrink:0}
+  .who{font-size:13px;font-weight:500}
+  .who-sub{font-size:11px;color:var(--soft)}
+
+  /* ---------- MAIN ---------- */
+  main.main{min-width:0}
+  .topbar{
+    position:sticky;top:0;z-index:5;background:var(--bg);
+    border-bottom:1px solid var(--border);
+    padding:14px 28px;display:flex;align-items:center;gap:16px;
+  }
+  .crumbs{font-size:13px;color:var(--muted)}
+  .crumbs b{color:var(--text);font-weight:500}
+  .topbar-spacer{flex:1}
+  .search{
+    display:flex;align-items:center;gap:8px;background:var(--surface);
+    border:1px solid var(--border);border-radius:8px;padding:6px 10px;width:320px;
+    color:var(--muted);font-size:13px
+  }
+  .search input{border:0;outline:0;flex:1;background:transparent;color:var(--text);font:inherit}
+  .icon-btn{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--muted)}
+  .icon-btn:hover{background:var(--surface-3);color:var(--text)}
+  .proto-badge{
+    display:inline-flex;align-items:center;gap:6px;padding:4px 10px;
+    background:var(--accent-soft);color:var(--accent);font-size:11px;font-weight:600;
+    border-radius:999px;letter-spacing:.02em;text-transform:uppercase
+  }
+
+  .view{display:none;padding:24px 28px 80px}
+  .view.active{display:block}
+
+  .view-head{display:flex;align-items:flex-end;justify-content:space-between;
+    margin-bottom:20px;gap:24px;flex-wrap:wrap}
+  .view-title{font-size:24px;font-weight:600;letter-spacing:-.015em;margin:0}
+  .view-sub{color:var(--muted);font-size:14px;margin-top:4px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+  .btn{
+    display:inline-flex;align-items:center;gap:6px;
+    padding:7px 12px;border-radius:8px;font-size:13px;font-weight:500;
+    background:var(--surface);border:1px solid var(--border);
+    box-shadow:var(--shadow);transition:background .12s
+  }
+  .btn:hover{background:var(--surface-2)}
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .btn.primary:hover{background:var(--accent-2)}
+  .btn.ghost{background:transparent;box-shadow:none;border-color:transparent;color:var(--muted)}
+  .btn.ghost:hover{background:var(--surface-2);color:var(--text)}
+
+  /* ---------- CARDS / GRID ---------- */
+  .grid{display:grid;gap:16px}
+  .grid.cols-2{grid-template-columns:1fr 1fr}
+  .grid.cols-3{grid-template-columns:repeat(3,1fr)}
+  .grid.cols-4{grid-template-columns:repeat(4,1fr)}
+  .grid.feat{grid-template-columns:2fr 1fr}
+  .grid.split{grid-template-columns:340px 1fr}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    box-shadow:var(--shadow);overflow:hidden}
+  .card-h{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;
+    align-items:center;gap:10px;justify-content:space-between}
+  .card-h h3{margin:0;font-size:13px;font-weight:600;letter-spacing:.01em;text-transform:uppercase;color:var(--muted)}
+  .card-h .more{font-size:12px;color:var(--muted)}
+  .card-b{padding:16px 18px}
+  .card-b.tight{padding:8px 6px}
+  .card-b.zero{padding:0}
+
+  .kpi{display:flex;flex-direction:column;gap:6px;padding:16px 18px;
+    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    box-shadow:var(--shadow)}
+  .kpi-label{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .kpi-val{font-size:26px;font-weight:600;letter-spacing:-.02em;line-height:1.1}
+  .kpi-delta{font-size:12px;color:var(--ok)}
+  .kpi-delta.bad{color:var(--danger)}
+  .kpi-foot{font-size:12px;color:var(--muted)}
+
+  /* ---------- ATTENTION CARDS ---------- */
+  .attn{display:flex;gap:14px;padding:14px 16px;border-radius:10px;
+    background:var(--surface);border:1px solid var(--border);align-items:flex-start;
+    cursor:pointer;transition:border-color .12s, background .12s}
+  .attn:hover{border-color:var(--border-strong)}
+  .attn + .attn{margin-top:10px}
+  .attn .severity{width:4px;border-radius:4px;align-self:stretch;background:var(--soft);flex-shrink:0}
+  .attn.warn .severity{background:var(--warn)}
+  .attn.danger .severity{background:var(--danger)}
+  .attn.info .severity{background:var(--info)}
+  .attn-body{flex:1;min-width:0}
+  .attn-meta{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px}
+  .attn-title{font-size:14.5px;font-weight:600;margin:0 0 4px 0}
+  .attn-desc{font-size:13.5px;color:var(--muted)}
+  .attn-actions{display:flex;gap:6px;margin-top:8px}
+  .attn-btn{font-size:12px;padding:4px 10px;border-radius:6px;background:var(--surface-2);
+    border:1px solid var(--border);color:var(--text);font-weight:500}
+  .attn-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  /* ---------- TAGS ---------- */
+  .tag{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:500;
+    padding:2px 8px;border-radius:999px;background:var(--surface-3);color:var(--muted)}
+  .tag.ok{background:var(--ok-soft);color:var(--ok)}
+  .tag.warn{background:var(--warn-soft);color:var(--warn)}
+  .tag.danger{background:var(--danger-soft);color:var(--danger)}
+  .tag.info{background:var(--info-soft);color:var(--info)}
+  .tag.accent{background:var(--accent-soft);color:var(--accent)}
+  .tag .dt{width:6px;height:6px;border-radius:50%;background:currentColor}
+
+  /* ---------- LIST ROWS ---------- */
+  .list{display:flex;flex-direction:column}
+  .row{display:flex;align-items:center;gap:14px;padding:12px 18px;
+    border-bottom:1px solid var(--border)}
+  .row:last-child{border-bottom:0}
+  .row:hover{background:var(--surface-2);cursor:pointer}
+  .row .who-mini{display:flex;align-items:center;gap:8px;min-width:0}
+  .row .av{width:24px;height:24px;border-radius:50%;background:var(--surface-3);
+    color:var(--muted);display:grid;place-items:center;font-size:11px;font-weight:600;flex-shrink:0}
+  .row .ttl{font-weight:500;font-size:13.5px}
+  .row .sub{font-size:12px;color:var(--muted)}
+  .row-right{margin-left:auto;display:flex;align-items:center;gap:14px}
+
+  /* ---------- PROGRESS / BARS ---------- */
+  .bar{height:6px;background:var(--surface-3);border-radius:999px;overflow:hidden;width:100%}
+  .bar > i{display:block;height:100%;background:var(--accent);border-radius:999px}
+  .bar.warn > i{background:var(--warn)}
+  .bar.danger > i{background:var(--danger)}
+
+  /* ---------- TIMELINE ---------- */
+  .timeline{position:relative;padding-left:18px}
+  .timeline::before{content:"";position:absolute;left:5px;top:6px;bottom:6px;width:1px;background:var(--border-strong)}
+  .tl-item{position:relative;padding:6px 0 14px 6px}
+  .tl-item::before{content:"";position:absolute;left:-17px;top:10px;width:9px;height:9px;border-radius:50%;
+    background:#fff;border:2px solid var(--soft)}
+  .tl-item.ok::before{border-color:var(--ok)}
+  .tl-item.warn::before{border-color:var(--warn)}
+  .tl-item.danger::before{border-color:var(--danger)}
+  .tl-item.accent::before{border-color:var(--accent)}
+  .tl-time{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .tl-text{font-size:13.5px;margin-top:2px}
+  .tl-text b{font-weight:600}
+  .tl-meta{font-size:12px;color:var(--muted);margin-top:3px}
+
+  /* ---------- PROJECTS ---------- */
+  .proj-list .proj-row{padding:14px 16px;border-bottom:1px solid var(--border);cursor:pointer}
+  .proj-list .proj-row:last-child{border-bottom:0}
+  .proj-list .proj-row.active{background:var(--accent-soft)}
+  .proj-list .proj-row:hover:not(.active){background:var(--surface-2)}
+  .proj-name{font-weight:600;font-size:14px;letter-spacing:-.005em;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px}
+  .proj-meta{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+  .proj-meta .bar{flex:1;height:4px}
+
+  .project-hero{padding:22px 26px;background:linear-gradient(180deg,var(--surface) 0%, var(--surface) 100%);
+    border-bottom:1px solid var(--border)}
+  .p-title{font-size:20px;font-weight:600;letter-spacing:-.015em;margin:0 0 4px}
+  .p-sub{color:var(--muted);font-size:13.5px}
+  .p-stats{display:flex;gap:28px;margin-top:18px;flex-wrap:wrap}
+  .p-stat .l{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .p-stat .v{font-size:16px;font-weight:600;margin-top:3px}
+
+  .tabs{display:flex;gap:2px;border-bottom:1px solid var(--border);padding:0 18px;background:var(--surface)}
+  .tab{padding:10px 14px;font-size:13px;color:var(--muted);font-weight:500;cursor:pointer;
+    border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tab.active{color:var(--text);border-color:var(--accent)}
+  .tab:hover:not(.active){color:var(--text)}
+
+  /* ---------- TOV CHECK ---------- */
+  textarea.tov-input{
+    width:100%;min-height:200px;border:1px solid var(--border);border-radius:10px;
+    padding:14px;font:inherit;font-size:14px;background:var(--surface);resize:vertical;
+    line-height:1.6
+  }
+  .tov-result{display:none;margin-top:18px}
+  .tov-result.show{display:block}
+  .tov-score{display:flex;align-items:center;gap:14px;padding:14px 18px;
+    background:var(--warn-soft);border-radius:10px;margin-bottom:14px}
+  .tov-score .num{font-size:28px;font-weight:600;color:var(--warn)}
+  .tov-issue{padding:14px 18px;border:1px solid var(--border);border-radius:10px;margin-bottom:10px}
+  .tov-issue .tov-q{background:var(--surface-2);padding:10px 12px;border-radius:6px;font-size:13px;
+    color:var(--muted);margin-bottom:8px;border-left:3px solid var(--warn)}
+  .tov-issue .tov-why{font-size:13.5px}
+  .tov-issue .tov-fix{margin-top:8px;font-size:13.5px;background:var(--ok-soft);
+    padding:10px 12px;border-radius:6px;border-left:3px solid var(--ok);color:var(--text)}
+
+  /* ---------- CHAT ---------- */
+  .chat{display:flex;flex-direction:column;height:calc(100vh - 130px);background:var(--surface);
+    border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+  .chat-stream{flex:1;padding:22px;overflow-y:auto;display:flex;flex-direction:column;gap:18px}
+  .msg{max-width:78%;padding:12px 16px;border-radius:14px;font-size:14px;line-height:1.55}
+  .msg.user{align-self:flex-end;background:var(--accent);color:#fff}
+  .msg.ai{align-self:flex-start;background:var(--surface-2);border:1px solid var(--border)}
+  .msg.ai .src{font-size:11.5px;color:var(--muted);margin-top:8px;padding-top:8px;
+    border-top:1px solid var(--border)}
+  .chat-input{display:flex;gap:10px;padding:14px 18px;border-top:1px solid var(--border);background:var(--surface)}
+  .chat-input input{flex:1;border:1px solid var(--border);border-radius:8px;padding:10px 12px;font:inherit;outline:0}
+  .chat-input input:focus{border-color:var(--accent)}
+  .suggestions{display:flex;gap:8px;padding:0 18px 14px;flex-wrap:wrap;background:var(--surface)}
+  .sug{font-size:12.5px;padding:6px 12px;background:var(--surface-2);border:1px solid var(--border);
+    border-radius:999px;color:var(--muted);cursor:pointer}
+  .sug:hover{color:var(--text);background:var(--surface-3)}
+
+  /* ---------- KNOWLEDGE BASE ---------- */
+  .kb-cats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .kb-cat{padding:6px 12px;background:var(--surface);border:1px solid var(--border);
+    border-radius:999px;font-size:13px;font-weight:500;cursor:pointer}
+  .kb-cat.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .kb-doc{padding:16px 18px;border:1px solid var(--border);border-radius:10px;
+    background:var(--surface);margin-bottom:10px;cursor:pointer;transition:border-color .12s}
+  .kb-doc:hover{border-color:var(--border-strong)}
+  .kb-doc h4{margin:0 0 4px;font-size:14px;font-weight:600}
+  .kb-doc .kb-snip{color:var(--muted);font-size:13px}
+  .kb-doc .kb-meta{margin-top:8px;display:flex;gap:10px;font-size:11.5px;color:var(--soft)}
+
+  /* ---------- MEETING ---------- */
+  .meeting-card{background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--radius);padding:18px 22px;margin-bottom:14px}
+  .meet-h{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:14px}
+  .meet-h h3{margin:0 0 4px;font-size:16px;font-weight:600}
+  .meet-h .when{font-size:12px;color:var(--muted)}
+  .dossier{background:var(--accent-soft);border:1px solid rgba(26,77,58,.18);
+    border-radius:10px;padding:18px 20px}
+  .dossier h4{margin:0 0 8px;font-size:13px;text-transform:uppercase;
+    letter-spacing:.06em;color:var(--accent);font-weight:700}
+  .dossier ul{margin:0 0 14px 0;padding-left:18px}
+  .dossier li{margin-bottom:5px;font-size:13.5px}
+  .dossier .ds-sec + .ds-sec{margin-top:14px}
+
+  /* ---------- INBOX ---------- */
+  .inbox-cats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+  .ibx-cat{padding:14px 16px;background:var(--surface);border:1px solid var(--border);
+    border-radius:10px;cursor:pointer}
+  .ibx-cat .l{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .ibx-cat .n{font-size:22px;font-weight:600;margin-top:6px}
+  .ibx-item{padding:12px 16px;border-bottom:1px solid var(--border);cursor:pointer}
+  .ibx-item:hover{background:var(--surface-2)}
+  .ibx-item .from{font-weight:500;font-size:13.5px}
+  .ibx-item .preview{color:var(--muted);font-size:13px;margin-top:2px}
+  .ibx-item .ibx-time{font-size:11.5px;color:var(--soft);margin-left:auto}
+
+  /* ---------- TEAM ---------- */
+  .team-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .person{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px}
+  .person-h{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .person-h .av{width:38px;height:38px;font-size:13px}
+  .person-h .nm{font-weight:600}
+  .person-h .rl{color:var(--muted);font-size:12.5px}
+  .person-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .ps-l{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+  .ps-v{font-size:15px;font-weight:600;margin-top:2px}
+
+  /* ---------- METRICS ---------- */
+  .mchart{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px}
+  .mchart h4{margin:0 0 14px;font-size:13.5px;font-weight:600}
+  .bars{display:flex;align-items:flex-end;gap:12px;height:160px;padding:6px 0}
+  .bcol{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .bcol .b{width:100%;background:var(--accent-soft);border-radius:6px 6px 0 0;position:relative}
+  .bcol .b > i{position:absolute;left:0;right:0;bottom:0;background:var(--accent);border-radius:6px 6px 0 0}
+  .bcol .l{font-size:11px;color:var(--muted)}
+  .bcol .v{font-size:11px;color:var(--muted);font-weight:500}
+
+  /* ---------- MICRO ---------- */
+  .stack{display:flex;flex-direction:column;gap:8px}
+  .hstack{display:flex;align-items:center;gap:10px}
+  .muted{color:var(--muted)}
+  .small{font-size:12.5px}
+  .right{margin-left:auto}
+  hr.sep{border:0;border-top:1px solid var(--border);margin:14px 0}
+  .micro{font-size:11px;color:var(--soft);text-transform:uppercase;letter-spacing:.06em}
+  .empty{padding:24px;color:var(--muted);text-align:center}
+
+  .pill-link{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--accent);font-weight:500;cursor:pointer}
+  .pill-link:hover{text-decoration:underline}
+
+  .trend{display:block;padding:10px 0;border-bottom:1px solid var(--border)}
+  .trend:last-child{border-bottom:0}
+  .trend .src{font-size:11px;color:var(--soft);text-transform:uppercase;letter-spacing:.05em}
+  .trend .ti{font-size:13.5px;font-weight:500;margin-top:3px}
+  .trend .summ{font-size:12.5px;color:var(--muted);margin-top:4px}
+
+  /* ---------- DRAFT VOICE ---------- */
+  .voice-bar{display:flex;align-items:center;gap:14px;padding:14px 16px;background:var(--accent-soft);
+    border:1px solid rgba(26,77,58,.16);border-radius:10px;margin-bottom:16px}
+  .voice-bar .mic{width:36px;height:36px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center}
+  .voice-bar .vl{flex:1}
+  .voice-bar b{display:block}
+  .voice-bar .vsub{font-size:12.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ====================== SIDEBAR ====================== -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">JR</div>
+      <div>
+        <div class="brand-name">Journey</div>
+        <div class="brand-sub">Branding & PR Agency</div>
+      </div>
+    </div>
+
+    <div class="nav-item active" data-view="home">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l9-9 9 9"/><path d="M5 10v10h14V10"/></svg>
+      Сегодня
+    </div>
+    <div class="nav-item" data-view="inbox">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>
+      Входящий поток
+      <span class="badge">12</span>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Работа</div>
+      <div class="nav-item" data-view="projects">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7h18M3 12h18M3 17h18"/></svg>
+        Проекты
+        <span class="badge">6</span>
+      </div>
+      <div class="nav-item" data-view="team">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2.5"/><path d="M14 20c0-2 2-4 5-4"/></svg>
+        Команда
+      </div>
+      <div class="nav-item" data-view="meetings">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 9h18M8 3v4M16 3v4"/></svg>
+        Встречи
+        <span class="dot"></span>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Стандарты</div>
+      <div class="nav-item" data-view="kb">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5a2 2 0 012-2h12v18H6a2 2 0 01-2-2z"/><path d="M8 7h8M8 11h8M8 15h5"/></svg>
+        База знаний
+      </div>
+      <div class="nav-item" data-view="tov">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12l4 4L21 4"/><path d="M3 18l4 4L21 10"/></svg>
+        TOV-проверка
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <div class="nav-label">Аналитика</div>
+      <div class="nav-item" data-view="metrics">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M6 17v-6M11 17V7M16 17v-9M21 17V4"/></svg>
+        Метрики
+      </div>
+      <div class="nav-item" data-view="chat">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5A8.4 8.4 0 0112.5 20a8.4 8.4 0 01-3.9-1L3 20l1-5.5A8.4 8.4 0 1121 11.5z"/></svg>
+        AI-партнёр
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="avatar">АК</div>
+      <div>
+        <div class="who">Алексей Корнев</div>
+        <div class="who-sub">Основатель</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ====================== MAIN ====================== -->
+  <main class="main">
+    <div class="topbar">
+      <div class="crumbs"><span id="bc1">Сегодня</span></div>
+      <div class="topbar-spacer"></div>
+      <div class="search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input placeholder="Поиск по проектам, базе знаний, переписке…"/>
+      </div>
+      <div class="icon-btn" title="Уведомления">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9z"/><path d="M10 21a2 2 0 004 0"/></svg>
+      </div>
+      <span class="proto-badge">Прототип</span>
+    </div>
+
+    <!-- ==================== VIEW: СЕГОДНЯ ==================== -->
+    <section class="view active" id="view-home">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Доброе утро, Алексей</h1>
+          <div class="view-sub">Понедельник, 24 марта · пока вы спали, система разобрала входящий поток и подготовила сводку</div>
+        </div>
+        <div class="toolbar">
+          <button class="btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5M5 12l7-7 7 7"/></svg> Загрузить голосовое</button>
+          <button class="btn primary" onclick="go('chat')">Спросить AI-партнёра</button>
+        </div>
+      </div>
+
+      <div class="grid cols-4" style="margin-bottom:18px">
+        <div class="kpi">
+          <div class="kpi-label">Сэкономлено сегодня</div>
+          <div class="kpi-val">2 ч 40 мин</div>
+          <div class="kpi-delta">+18% к прошлой неделе</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Освобождено в марте</div>
+          <div class="kpi-val">34 ч</div>
+          <div class="kpi-foot">из ~40 ч цели</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Материалы за неделю</div>
+          <div class="kpi-val">47</div>
+          <div class="kpi-foot">31 прошёл TOV с 1-го раза (66%)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Вопросов к вам</div>
+          <div class="kpi-val">3</div>
+          <div class="kpi-delta">было 11 в среднем за пн</div>
+        </div>
+      </div>
+
+      <div class="grid feat" style="margin-bottom:18px">
+        <div class="card">
+          <div class="card-h"><h3>Требует вашего внимания</h3><span class="more">3 события</span></div>
+          <div class="card-b">
+
+            <div class="attn danger" onclick="go('projects','nordic')">
+              <div class="severity"></div>
+              <div class="attn-body">
+                <div class="attn-meta">Аномалия · Lumen Cosmetics</div>
+                <h4 class="attn-title">Концепт ушёл на 6-ю итерацию — обычно у этого типа проектов 3</h4>
+                <div class="attn-desc">Команда правит по фидбеку Lumen уже неделю. По истории похожих проектов это сигнал, что бриф собрали неполно. Система рекомендует созвон с клиентом, а не очередную правку.</div>
+                <div class="attn-actions">
+                  <button class="attn-btn primary">Открыть проект</button>
+                  <button class="attn-btn">Сравнить с похожими</button>
+                  <button class="attn-btn">Скрыть</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="attn warn">
+              <div class="severity"></div>
+              <div class="attn-body">
+                <div class="attn-meta">Фолоуап · Nordic Spa</div>
+                <h4 class="attn-title">Анна заблокирована на согласовании ребрендинга — висит 2 дня</h4>
+                <div class="attn-desc">Клиент не ответил на письмо от 22.03. Я отправил мягкое напоминание Артёму (аккаунт-менеджеру), но проект застоп­лен — это критический путь к питчу 28 марта.</div>
+                <div class="attn-actions">
+                  <button class="attn-btn primary">Написать клиенту</button>
+                  <button class="attn-btn">Поставить задачу Артёму</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="attn info" onclick="go('meetings')">
+              <div class="severity"></div>
+              <div class="attn-body">
+                <div class="attn-meta">Завтра · Vento Hotels</div>
+                <h4 class="attn-title">Питч в 11:00 — досье собрано, 12 минут на сборку</h4>
+                <div class="attn-desc">Команда сдала свои блоки: исследование, концепт, бюджет, тайминг. Я свёл всё в досье. Открыть — увидите готовое к встрече.</div>
+                <div class="attn-actions">
+                  <button class="attn-btn primary">Открыть досье</button>
+                  <button class="attn-btn">Добавить вопрос</button>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h3>Утренний дайджест</h3><span class="more">пока вы спали</span></div>
+          <div class="card-b">
+            <div class="timeline">
+              <div class="tl-item ok">
+                <div class="tl-time">23:40 · Дарья</div>
+                <div class="tl-text">Сдала <b>3 поста для Lumen</b> на ревью — все прошли TOV с 1-го раза</div>
+              </div>
+              <div class="tl-item accent">
+                <div class="tl-time">07:12 · система</div>
+                <div class="tl-text">Собран <b>тренд-репорт по бьюти-индустрии</b> — 4 материала, 1 релевантен для брифа Lumen</div>
+                <div class="tl-meta"><span class="pill-link">Открыть тренды →</span></div>
+              </div>
+              <div class="tl-item warn">
+                <div class="tl-time">08:30 · Михаил</div>
+                <div class="tl-text">Прислал черновик пресс-релиза для MediArt — <b>2 несоответствия TOV</b>, отправил ему на правку</div>
+              </div>
+              <div class="tl-item">
+                <div class="tl-time">08:45 · Иван</div>
+                <div class="tl-text">Перенёс встречу с GreenLab на четверг (клиент попросил)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid cols-2">
+        <div class="card">
+          <div class="card-h"><h3>Тренды индустрии</h3><span class="more">отобрано из 142 источников</span></div>
+          <div class="card-b">
+            <div class="trend">
+              <div class="src">The Drum · 23.03</div>
+              <div class="ti">Estée Lauder сокращает 4400 рабочих мест — давление AI и Sephora</div>
+              <div class="summ">Релевантно для Lumen: история бренда в премиум-косметике, можно использовать в питче как сигнал переориентации индустрии.</div>
+            </div>
+            <div class="trend">
+              <div class="src">Adweek · 22.03</div>
+              <div class="ti">PR-агентства переходят на AI-ассистированную работу с медиа</div>
+              <div class="summ">Полезно для общего нарратива на сайте Journey — мы уже это делаем.</div>
+            </div>
+            <div class="trend">
+              <div class="src">Sostav · 22.03</div>
+              <div class="ti">Объём российского PR-рынка вырос на 14% за 2026</div>
+              <div class="summ">Цифра пригодится в годовом отчёте партнёрам.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-h"><h3>Команда · вчера</h3><span class="more">8 человек активны</span></div>
+          <div class="card-b" style="padding:0">
+            <div class="list">
+              <div class="row">
+                <div class="who-mini"><div class="av">ОК</div><div><div class="ttl">Ольга Кравцова</div><div class="sub">Creative Lead · Nordic Spa, MediArt</div></div></div>
+                <div class="row-right"><span class="tag ok">фокус 4ч</span><span class="muted small">3 материала</span></div>
+              </div>
+              <div class="row">
+                <div class="who-mini"><div class="av">ДЛ</div><div><div class="ttl">Дарья Левина</div><div class="sub">SMM Lead · Lumen, Vento</div></div></div>
+                <div class="row-right"><span class="tag ok">фокус 5ч</span><span class="muted small">7 материалов</span></div>
+              </div>
+              <div class="row">
+                <div class="who-mini"><div class="av">МО</div><div><div class="ttl">Михаил Орлов</div><div class="sub">Senior Copy · MediArt</div></div></div>
+                <div class="row-right"><span class="tag warn">2 правки</span><span class="muted small">1 материал</span></div>
+              </div>
+              <div class="row">
+                <div class="who-mini"><div class="av">АС</div><div><div class="ttl">Анна Соколова</div><div class="sub">Designer · Nordic Spa</div></div></div>
+                <div class="row-right"><span class="tag danger">блок</span><span class="muted small">ждёт клиента</span></div>
+              </div>
+              <div class="row">
+                <div class="who-mini"><div class="av">КЗ</div><div><div class="ttl">Катя Зимина</div><div class="sub">Junior PR · GreenLab</div></div></div>
+                <div class="row-right"><span class="tag accent">онбординг</span><span class="muted small">через систему</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: ВХОДЯЩИЙ ПОТОК ==================== -->
+    <section class="view" id="view-inbox">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Входящий поток</h1>
+          <div class="view-sub">Голосовые, переписка, задачи и идеи — разобраны по проектам и категориям. Без вашего участия.</div>
+        </div>
+        <div class="toolbar">
+          <button class="btn">Только непрочитанное</button>
+          <button class="btn primary">Загрузить голосовое</button>
+        </div>
+      </div>
+
+      <div class="voice-bar">
+        <div class="mic">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v4"/></svg>
+        </div>
+        <div class="vl">
+          <b>Голосовое 7:14 → расшифровано, 4 задачи поставлены, 1 идея в базу, 2 фолоуапа</b>
+          <div class="vsub">«нам надо в пятницу обсудить с командой брифинг Lumen, проверь у Дарьи что с трендами, и напиши Nordic что мы готовы…»</div>
+        </div>
+        <button class="btn">Открыть разбор</button>
+      </div>
+
+      <div class="inbox-cats">
+        <div class="ibx-cat"><div class="l">Голосовые</div><div class="n">3</div></div>
+        <div class="ibx-cat"><div class="l">Задачи</div><div class="n">7</div></div>
+        <div class="ibx-cat"><div class="l">Идеи</div><div class="n">2</div></div>
+        <div class="ibx-cat"><div class="l">Фолоуапы</div><div class="n">12</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h3>Разобрано системой · сегодня</h3><span class="more">отвечу сама там, где смогу</span></div>
+        <div class="list">
+          <div class="row">
+            <span class="tag warn"><span class="dt"></span>требует решения</span>
+            <div class="who-mini" style="flex:1"><div><div class="ttl">Lumen — клиент просит увидеть 3 варианта вместо 2</div><div class="sub">из переписки с Анастасией (бренд-менеджер Lumen) · 09:02</div></div></div>
+            <div class="row-right"><span class="muted small">+45 мин работы</span></div>
+          </div>
+          <div class="row">
+            <span class="tag info"><span class="dt"></span>отвечено</span>
+            <div class="who-mini" style="flex:1"><div><div class="ttl">Vento — вопрос про дресс-код на питч</div><div class="sub">я ответила в TOV агентства · 08:48</div></div></div>
+            <div class="row-right"><span class="pill-link">показать ответ</span></div>
+          </div>
+          <div class="row">
+            <span class="tag ok"><span class="dt"></span>задача поставлена</span>
+            <div class="who-mini" style="flex:1"><div><div class="ttl">MediArt — нужен список из 8 СМИ для рассылки</div><div class="sub">поставлено Кате · срок 25.03</div></div></div>
+          </div>
+          <div class="row">
+            <span class="tag accent"><span class="dt"></span>в базу знаний</span>
+            <div class="who-mini" style="flex:1"><div><div class="ttl">Идея: новая рубрика «честные кейсы провалов» — это сильный TOV-ход</div><div class="sub">из вашего голосового · сохранено в раздел «Идеи»</div></div></div>
+          </div>
+          <div class="row">
+            <span class="tag warn"><span class="dt"></span>фолоуап висит</span>
+            <div class="who-mini" style="flex:1"><div><div class="ttl">Nordic Spa — Анна ждёт согласование с 22.03</div><div class="sub">отправлено напоминание Артёму · 4 дня</div></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: ПРОЕКТЫ ==================== -->
+    <section class="view" id="view-projects">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Проекты</h1>
+          <div class="view-sub">Каждый проект помнит свой контекст — переписку, решения, договорённости и почему они приняты</div>
+        </div>
+        <div class="toolbar">
+          <button class="btn">Фильтры</button>
+          <button class="btn primary">+ Новый проект</button>
+        </div>
+      </div>
+
+      <div class="grid split">
+        <div class="card" style="padding:0">
+          <div class="proj-list">
+            <div class="proj-row" data-proj="lumen">
+              <div class="proj-name">Lumen Cosmetics <span class="tag danger">аномалия</span></div>
+              <div class="proj-meta"><div class="bar danger"><i style="width:74%"></i></div><span>74%</span></div>
+            </div>
+            <div class="proj-row active" data-proj="nordic">
+              <div class="proj-name">Nordic Spa <span class="tag warn">блок</span></div>
+              <div class="proj-meta"><div class="bar warn"><i style="width:48%"></i></div><span>48%</span></div>
+            </div>
+            <div class="proj-row" data-proj="vento">
+              <div class="proj-name">Vento Hotels <span class="tag ok">на треке</span></div>
+              <div class="proj-meta"><div class="bar"><i style="width:88%"></i></div><span>88%</span></div>
+            </div>
+            <div class="proj-row" data-proj="atelier">
+              <div class="proj-name">Atelier Vasiliev</div>
+              <div class="proj-meta"><div class="bar"><i style="width:32%"></i></div><span>32%</span></div>
+            </div>
+            <div class="proj-row" data-proj="greenlab">
+              <div class="proj-name">GreenLab Foods</div>
+              <div class="proj-meta"><div class="bar"><i style="width:58%"></i></div><span>58%</span></div>
+            </div>
+            <div class="proj-row" data-proj="mediart">
+              <div class="proj-name">MediArt Gallery</div>
+              <div class="proj-meta"><div class="bar"><i style="width:21%"></i></div><span>21%</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="padding:0">
+          <div id="project-detail">
+            <!-- Nordic Spa default -->
+            <div class="project-hero">
+              <div class="hstack" style="margin-bottom:6px"><span class="tag warn">блок 2 дня</span><span class="muted small">Питч 28.03 · 4 дня до дедлайна</span></div>
+              <h2 class="p-title">Nordic Spa — ребрендинг + запуск</h2>
+              <div class="p-sub">Команда: Ольга, Анна, Иван · Аккаунт: Артём · Бюджет: 1.4 млн ₽ · Стартовали 12.02</div>
+              <div class="p-stats">
+                <div class="p-stat"><div class="l">Этап</div><div class="v">Согласование айдентики</div></div>
+                <div class="p-stat"><div class="l">Открытых вопросов</div><div class="v">2</div></div>
+                <div class="p-stat"><div class="l">Итераций по концепту</div><div class="v">3 из ~3-4 нормы</div></div>
+                <div class="p-stat"><div class="l">Касаний с клиентом</div><div class="v">14 за месяц</div></div>
+              </div>
+            </div>
+
+            <div class="tabs">
+              <div class="tab active">Память</div>
+              <div class="tab">Решения</div>
+              <div class="tab">Команда</div>
+              <div class="tab">Файлы</div>
+              <div class="tab">Риски</div>
+            </div>
+
+            <div style="padding:22px 26px">
+              <div class="grid cols-2">
+
+                <div>
+                  <div class="micro" style="margin-bottom:8px">События проекта</div>
+                  <div class="timeline">
+                    <div class="tl-item danger">
+                      <div class="tl-time">сегодня · 09:02</div>
+                      <div class="tl-text">Анна заблокирована — клиент 2 дня не отвечает на согласование</div>
+                      <div class="tl-meta">критический путь к питчу 28.03</div>
+                    </div>
+                    <div class="tl-item">
+                      <div class="tl-time">22.03</div>
+                      <div class="tl-text">Отправлен <b>финальный концепт айдентики</b> Анастасии (Nordic)</div>
+                    </div>
+                    <div class="tl-item ok">
+                      <div class="tl-time">19.03</div>
+                      <div class="tl-text">Согласовали с командой клиента <b>сужение палитры до 4 цветов</b></div>
+                      <div class="tl-meta">из встречи в zoom · протокол сохранён</div>
+                    </div>
+                    <div class="tl-item">
+                      <div class="tl-time">15.03</div>
+                      <div class="tl-text">Внутренний редкомитет: вернули концепт #2 на доработку</div>
+                    </div>
+                    <div class="tl-item">
+                      <div class="tl-time">12.02</div>
+                      <div class="tl-text">Кикофф · клиент: Анастасия Орлова, Дмитрий Терехов</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <div class="micro" style="margin-bottom:8px">Решения с обоснованием</div>
+                  <div class="stack">
+                    <div class="kb-doc">
+                      <h4>Палитра — 4 цвета вместо 7</h4>
+                      <div class="kb-snip">«У клиента в брифе было 7 цветов, но презентация и POS-материалы выйдут визуально шумными. Согласовали сжатие до 4 — Анастасия дала ОК на встрече 19.03.»</div>
+                      <div class="kb-meta"><span>19.03</span>·<span>Ольга</span></div>
+                    </div>
+                    <div class="kb-doc">
+                      <h4>TOV — «спокойная экспертность» а не «премиум-роскошь»</h4>
+                      <div class="kb-snip">«Nordic — это не Bvlgari. Их аудитория ищет восстановление, не статус. TOV: тихий, точный, без превосходных степеней.»</div>
+                      <div class="kb-meta"><span>03.03</span>·<span>Алексей</span></div>
+                    </div>
+                    <div class="kb-doc">
+                      <h4>Питч-формат — без слайдов</h4>
+                      <div class="kb-snip">«Клиент устал от презентаций — на питче 28.03 показываем айдентику в материале, на бумаге и на iPad с тестовыми макетами. Это идея Анны.»</div>
+                      <div class="kb-meta"><span>11.03</span>·<span>Анна</span></div>
+                    </div>
+                  </div>
+
+                  <hr class="sep"/>
+                  <div class="micro" style="margin-bottom:8px">Открытые вопросы (2)</div>
+                  <div class="stack">
+                    <div class="row" style="border:1px solid var(--border);border-radius:10px;padding:12px 14px">
+                      <div style="flex:1"><b>Финальное согласование айдентики</b><div class="sub muted small">ждём от: Анастасия (Nordic) · 2 дня</div></div>
+                      <span class="tag danger">блок</span>
+                    </div>
+                    <div class="row" style="border:1px solid var(--border);border-radius:10px;padding:12px 14px">
+                      <div style="flex:1"><b>Где печатаем POS-материалы</b><div class="sub muted small">нужно решение к 26.03</div></div>
+                      <span class="tag warn">скоро</span>
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+
+              <hr class="sep"/>
+              <div class="micro" style="margin-bottom:8px">Риски — что я заметила</div>
+              <div class="attn warn">
+                <div class="severity"></div>
+                <div class="attn-body">
+                  <div class="attn-meta">Похожий паттерн</div>
+                  <h4 class="attn-title">У проекта «Atelier Vasiliev» (2025) была та же блокировка на финальном согласовании — потеряли 9 дней</h4>
+                  <div class="attn-desc">Тогда вы вышли на клиента лично и разблокировали за час. Рекомендую сделать это сегодня, иначе питч 28.03 под угрозой.</div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: КОМАНДА ==================== -->
+    <section class="view" id="view-team">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Команда</h1>
+          <div class="view-sub">Загрузка, текущие задачи, состояние — без статус-встреч</div>
+        </div>
+        <div class="toolbar">
+          <button class="btn">Опрос состояния</button>
+          <button class="btn primary">Назначить задачу</button>
+        </div>
+      </div>
+
+      <div class="team-grid">
+        <div class="person">
+          <div class="person-h">
+            <div class="av">ОК</div>
+            <div style="flex:1"><div class="nm">Ольга Кравцова</div><div class="rl">Creative Lead</div></div>
+            <span class="tag ok">в норме</span>
+          </div>
+          <div class="person-stats">
+            <div><div class="ps-l">Загрузка</div><div class="ps-v">82%</div></div>
+            <div><div class="ps-l">Проекты</div><div class="ps-v">3</div></div>
+            <div><div class="ps-l">Состояние</div><div class="ps-v">8/10</div></div>
+          </div>
+          <hr class="sep"/>
+          <div class="small muted">Сейчас: финал концепта Nordic Spa, ревью Vento</div>
+        </div>
+
+        <div class="person">
+          <div class="person-h">
+            <div class="av">ДЛ</div>
+            <div style="flex:1"><div class="nm">Дарья Левина</div><div class="rl">SMM Lead</div></div>
+            <span class="tag warn">пиковая</span>
+          </div>
+          <div class="person-stats">
+            <div><div class="ps-l">Загрузка</div><div class="ps-v">96%</div></div>
+            <div><div class="ps-l">Проекты</div><div class="ps-v">4</div></div>
+            <div><div class="ps-l">Состояние</div><div class="ps-v">6/10</div></div>
+          </div>
+          <hr class="sep"/>
+          <div class="small muted">Внимание: 5 вечерних сообщений на прошлой неделе — индикатор перегрузки</div>
+        </div>
+
+        <div class="person">
+          <div class="person-h">
+            <div class="av">АВ</div>
+            <div style="flex:1"><div class="nm">Артём Васин</div><div class="rl">Senior Account</div></div>
+            <span class="tag ok">в норме</span>
+          </div>
+          <div class="person-stats">
+            <div><div class="ps-l">Загрузка</div><div class="ps-v">71%</div></div>
+            <div><div class="ps-l">Проекты</div><div class="ps-v">5</div></div>
+            <div><div class="ps-l">Состояние</div><div class="ps-v">9/10</div></div>
+          </div>
+          <hr class="sep"/>
+          <div class="small muted">Нужно: разморозить Nordic — клиент молчит 2 дня</div>
+        </div>
+
+        <div class="person">
+          <div class="person-h">
+            <div class="av">ИМ</div>
+            <div style="flex:1"><div class="nm">Иван Морозов</div><div class="rl">PR Manager</div></div>
+            <span class="tag ok">в норме</span>
+          </div>
+          <div class="person-stats">
+            <div><div class="ps-l">Загрузка</div><div class="ps-v">68%</div></div>
+            <div><div class="ps-l">Проекты</div><div class="ps-v">3</div></div>
+            <div><div class="ps-l">Состояние</div><div class="ps-v">8/10</div></div>
+          </div>
+          <hr class="sep"/>
+          <div class="small muted">Сейчас: запуск Vento Hotels, медиа-фолоуапы</div>
+        </div>
+
+        <div class="person">
+          <div class="person-h">
+            <div class="av">АС</div>
+            <div style="flex:1"><div class="nm">Анна Соколова</div><div class="rl">Senior Designer</div></div>
+            <span class="tag danger">блок</span>
+          </div>
+          <div class="person-stats">
+            <div><div class="ps-l">Загрузка</div><div class="ps-v">45%</div></div>
+            <div><div class="ps-l">Проекты</div><div class="ps-v">2</div></div>
+            <div><div class="ps-l">Состояние</div><div class="ps-v">7/10</div></div>
+          </div>
+          <hr class="sep"/>
+          <div class="small muted">Заблокирована: ждёт ответ Nordic. Можно дать второй проект на время</div>
+        </div>
+
+        <div class="person">
+          <div class="person-h">
+            <div class="av">МО</div>
+            <div style="flex:1"><div class="nm">Михаил Орлов</div><div class="rl">Senior Copy</div></div>
+            <span class="tag ok">в норме</span>
+          </div>
+          <div class="person-stats">
+            <div><div class="ps-l">Загрузка</div><div class="ps-v">75%</div></div>
+            <div><div class="ps-l">Проекты</div><div class="ps-v">3</div></div>
+            <div><div class="ps-l">Состояние</div><div class="ps-v">8/10</div></div>
+          </div>
+          <hr class="sep"/>
+          <div class="small muted">TOV-попадание с 1 раза: 78% (среднее по команде 66%)</div>
+        </div>
+
+        <div class="person">
+          <div class="person-h">
+            <div class="av">КЗ</div>
+            <div style="flex:1"><div class="nm">Катя Зимина</div><div class="rl">Junior PR</div></div>
+            <span class="tag accent">онбординг</span>
+          </div>
+          <div class="person-stats">
+            <div><div class="ps-l">Загрузка</div><div class="ps-v">52%</div></div>
+            <div><div class="ps-l">База знаний</div><div class="ps-v">62%</div></div>
+            <div><div class="ps-l">Дни в команде</div><div class="ps-v">14</div></div>
+          </div>
+          <hr class="sep"/>
+          <div class="small muted">Прошла 3 модуля онбординга. Вопросов к Алексею: 1 за неделю (норма 8)</div>
+        </div>
+
+        <div class="person">
+          <div class="person-h">
+            <div class="av">СБ</div>
+            <div style="flex:1"><div class="nm">Сергей Браун</div><div class="rl">Account Manager</div></div>
+            <span class="tag ok">в норме</span>
+          </div>
+          <div class="person-stats">
+            <div><div class="ps-l">Загрузка</div><div class="ps-v">79%</div></div>
+            <div><div class="ps-l">Проекты</div><div class="ps-v">4</div></div>
+            <div><div class="ps-l">Состояние</div><div class="ps-v">9/10</div></div>
+          </div>
+          <hr class="sep"/>
+          <div class="small muted">Ведёт: Lumen, Atelier, GreenLab, MediArt</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: ВСТРЕЧИ ==================== -->
+    <section class="view" id="view-meetings">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Встречи</h1>
+          <div class="view-sub">Досье готовится автоматически — за 15 минут до встречи у вас есть всё</div>
+        </div>
+        <div class="toolbar">
+          <button class="btn">Календарь</button>
+          <button class="btn primary">+ Запросить досье</button>
+        </div>
+      </div>
+
+      <div class="meeting-card">
+        <div class="meet-h">
+          <div>
+            <h3>Питч Vento Hotels — концепт запуска</h3>
+            <div class="when">Завтра, 25 марта · 11:00 — 12:30 · Zoom · с командой Vento (Светлана Громова, CEO + 3 чел.)</div>
+          </div>
+          <div class="hstack">
+            <span class="tag accent">досье готово</span>
+            <button class="btn">Свернуть</button>
+          </div>
+        </div>
+
+        <div class="dossier">
+          <h4>Досье ко встрече</h4>
+
+          <div class="ds-sec">
+            <b>Контекст · что происходит у клиента</b>
+            <ul>
+              <li>Vento запускает новый отель в Сочи в июне 2026 — наш концепт должен покрыть PR, контент и event запуска</li>
+              <li>На прошлой встрече (12 марта) Светлана пожаловалась на агентство-предшественника: «слишком корпоративные, не чувствуют гостеприимство»</li>
+              <li>Конкуренты: Mantera Group и LOTTE заходят в тот же сегмент южного побережья</li>
+            </ul>
+          </div>
+
+          <div class="ds-sec">
+            <b>Что мы готовим к этой встрече</b>
+            <ul>
+              <li>Концепт «Тихое море» — нарратив запуска через истории гостей (Ольга, 12 страниц)</li>
+              <li>Медиа-план: 18 СМИ, 4 партнёрских интеграции (Иван)</li>
+              <li>Бюджетная разбивка с двумя вариантами (Сергей)</li>
+            </ul>
+          </div>
+
+          <div class="ds-sec">
+            <b>Открытые вопросы для клиента</b>
+            <ul>
+              <li>Готовы ли подключить инфлюенсеров уровня A или ограничимся B-уровнем?</li>
+              <li>Когда финализируется визуал отеля — это критично для контента</li>
+              <li>Кто из команды Vento будет публичным лицом запуска?</li>
+            </ul>
+          </div>
+
+          <div class="ds-sec">
+            <b>Слабые места нашей позиции — заранее</b>
+            <ul>
+              <li>В концепте не закрыт вопрос event-кейтеринга — Светлана наверняка спросит, готовьте «работаем с проверенными партнёрами в Сочи»</li>
+              <li>Бюджет на 18% выше прошлого предложения — нужно сразу объяснить через расширение медиа</li>
+            </ul>
+          </div>
+
+          <div class="ds-sec">
+            <b>Что Светлана говорила в прошлые встречи (3 встречи)</b>
+            <ul>
+              <li>«Главная ошибка — продавать роскошь. Мы продаём паузу.» (12 марта)</li>
+              <li>«Я не хочу читать презентации, я хочу слышать как вы об этом думаете.» (28 февраля)</li>
+              <li>«Если есть смелая идея — давайте обсудим её устно, а не на 40 слайдах.» (28 февраля)</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="meeting-card">
+        <div class="meet-h">
+          <div>
+            <h3>Финал-сессия Nordic Spa</h3>
+            <div class="when">Пятница, 28 марта · 15:00 — 17:00 · офис Nordic, Москва</div>
+          </div>
+          <div class="hstack">
+            <span class="tag warn">досье будет готово 27.03</span>
+            <button class="btn">Открыть проект</button>
+          </div>
+        </div>
+        <div class="muted small">Соберу всю переписку, последние решения, открытые вопросы и сделаю шпаргалку за 24 часа до встречи. Сейчас критично разморозить блокировку — без согласования встреча будет не о том.</div>
+      </div>
+
+      <div class="meeting-card">
+        <div class="meet-h">
+          <div>
+            <h3>Внутренний редкомитет — пятница</h3>
+            <div class="when">Пятница, 28 марта · 10:00 — 11:00 · офис</div>
+          </div>
+          <div class="hstack">
+            <span class="tag info">регулярная</span>
+            <button class="btn">Открыть</button>
+          </div>
+        </div>
+        <div class="muted small">На столе: концепт MediArt, посты Lumen на следующую неделю, ребрендинг Nordic (если разблокируется).</div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: БАЗА ЗНАНИЙ ==================== -->
+    <section class="view" id="view-kb">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">База знаний Journey</h1>
+          <div class="view-sub">«Код» агентства, регламенты, эталонные и анти-примеры. Команда обращается сюда вместо вас.</div>
+        </div>
+        <div class="toolbar">
+          <button class="btn">История изменений</button>
+          <button class="btn primary">+ Добавить голосовым</button>
+        </div>
+      </div>
+
+      <div class="kb-cats">
+        <div class="kb-cat active">Всё (142)</div>
+        <div class="kb-cat">TOV (12)</div>
+        <div class="kb-cat">Регламенты (28)</div>
+        <div class="kb-cat">Эталоны (47)</div>
+        <div class="kb-cat">Анти-примеры (18)</div>
+        <div class="kb-cat">Кейсы (24)</div>
+        <div class="kb-cat">Шаблоны (13)</div>
+      </div>
+
+      <div class="grid cols-2">
+        <div>
+          <div class="kb-doc">
+            <h4>TOV Journey — основной документ</h4>
+            <div class="kb-snip">Журналистский стиль. Не маркетинговый. Никаких «уникальных решений», «инновационных подходов», «качественной экспертизы». Конкретные глаголы, факты, наблюдения. Скепсис по отношению к собственной работе — мы не продаём, мы показываем.</div>
+            <div class="kb-meta"><span class="tag accent">TOV</span><span>обновлено 14.03</span><span>Алексей</span></div>
+          </div>
+          <div class="kb-doc">
+            <h4>Стоп-слова Journey (всегда правим)</h4>
+            <div class="kb-snip">синергия · решение под ключ · уникальный · лучший на рынке · инновационный · экспертный · качественный · топовый · профессионал своего дела · трендсеттер · лидер рынка…</div>
+            <div class="kb-meta"><span class="tag accent">TOV</span><span>обновлено 22.02</span></div>
+          </div>
+          <div class="kb-doc">
+            <h4>Регламент: брифинг клиента</h4>
+            <div class="kb-snip">10 обязательных вопросов на кикоффе. Если клиент не отвечает на 3 из них — не берём проект. Шаблон письма с брифом — в шаблонах.</div>
+            <div class="kb-meta"><span class="tag info">регламент</span><span>обновлено 03.02</span></div>
+          </div>
+          <div class="kb-doc">
+            <h4>Эталон: PR-кампания Atelier Vasiliev (2024)</h4>
+            <div class="kb-snip">Кейс который мы показываем новым клиентам. Что сработало: формат «гостиная мастера», вечера-знакомства, отказ от пресс-релизов в пользу личных писем редакторам.</div>
+            <div class="kb-meta"><span class="tag ok">эталон</span><span>04.11.2024</span><span>Иван</span></div>
+          </div>
+        </div>
+        <div>
+          <div class="kb-doc">
+            <h4>Анти-пример: пресс-релиз «инновационный салон красоты»</h4>
+            <div class="kb-snip">Так не пишем никогда. Файл лежит здесь как напоминание: одна фраза = один смысл. Никаких многоэтажных «комплексных решений в сфере красоты с инновационным подходом».</div>
+            <div class="kb-meta"><span class="tag danger">анти-пример</span><span>06.03</span></div>
+          </div>
+          <div class="kb-doc">
+            <h4>Кейс: ребрендинг Nordic Spa (в процессе)</h4>
+            <div class="kb-snip">Учимся работать с «тихим премиум». TOV-сдвиг от «премиум-роскоши» к «спокойной экспертности». Палитра сжата с 7 до 4. Питч в материале, не в слайдах.</div>
+            <div class="kb-meta"><span class="tag info">кейс</span><span>в работе</span></div>
+          </div>
+          <div class="kb-doc">
+            <h4>Шаблон: ответ на запрос «сколько стоит»</h4>
+            <div class="kb-snip">Никаких «от X рублей». Сначала 3 уточняющих вопроса — масштаб, срок, KPI. Готовый шаблон письма ниже.</div>
+            <div class="kb-meta"><span class="tag">шаблон</span><span>обновлено 19.03</span></div>
+          </div>
+          <div class="kb-doc">
+            <h4>Паттерн: концепты для бьюти — обычно 3 итерации</h4>
+            <div class="kb-snip">По 8 проектам в сегменте: правок больше 3 раз = бриф собран неполно или клиент не определился. В этом случае — не править, а звонить.</div>
+            <div class="kb-meta"><span class="tag accent">паттерн</span><span>выявлено системой</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: TOV-ПРОВЕРКА ==================== -->
+    <section class="view" id="view-tov">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">TOV-проверка</h1>
+          <div class="view-sub">Команда отправляет сюда любой текст. До вас доходит только то, что прошло.</div>
+        </div>
+        <div class="toolbar">
+          <button class="btn">История проверок</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-h"><h3>Проверить материал</h3><span class="more">пресс-релиз / пост / письмо / черновик</span></div>
+        <div class="card-b">
+          <textarea class="tov-input" id="tov-text">Lumen Cosmetics — уникальный лидер на рынке инновационной корейской косметики. Наша экспертная команда профессионалов своего дела предлагает синергию качественных решений под ключ, которые помогут вашему бренду выйти на новый уровень. Мы — трендсеттеры индустрии красоты с многолетним опытом.</textarea>
+          <div class="hstack" style="margin-top:12px">
+            <span class="muted small">Будет проверено по: TOV Journey · стоп-слова · регламент пресс-релизов · эталоны категории «бьюти»</span>
+            <button class="btn primary right" onclick="runTov()">Проверить TOV</button>
+          </div>
+
+          <div class="tov-result" id="tov-result">
+            <div class="tov-score">
+              <div class="num">4 / 10</div>
+              <div>
+                <b>Не соответствует TOV агентства</b>
+                <div class="muted small">Найдено 5 нарушений · ключевая проблема — маркетинговый стиль вместо журналистского</div>
+              </div>
+              <button class="btn primary right">Сгенерировать переписанный вариант</button>
+            </div>
+
+            <div class="tov-issue">
+              <div class="tov-q">«уникальный лидер на рынке инновационной корейской косметики»</div>
+              <div class="tov-why"><b>3 стоп-слова в одной фразе:</b> «уникальный», «лидер», «инновационный». В Journey так не пишем — это пустые маркетинговые маркеры без смысла.</div>
+              <div class="tov-fix"><b>Как стоит:</b> «Lumen — корейский бренд с фокусом на чувствительную кожу. Работают в России с 2022 года, представлены в 14 городах.»</div>
+            </div>
+
+            <div class="tov-issue">
+              <div class="tov-q">«экспертная команда профессионалов своего дела»</div>
+              <div class="tov-why"><b>Самохарактеристика</b> — Journey не пишет о себе в превосходных формах. Эксперт — это не профессия, а оценка читателя.</div>
+              <div class="tov-fix"><b>Как стоит:</b> убрать целиком или заменить на конкретику: «Команда из 8 человек, из них 4 работали с азиатскими брендами больше 5 лет.»</div>
+            </div>
+
+            <div class="tov-issue">
+              <div class="tov-q">«синергию качественных решений под ключ»</div>
+              <div class="tov-why"><b>Корпоративный жаргон</b> — в стоп-листе. «Синергия» + «под ключ» + «качественный» — нулевая информативность.</div>
+              <div class="tov-fix"><b>Как стоит:</b> «PR-сопровождение запуска: медиа, контент, мероприятия — собираем под одну стратегию.»</div>
+            </div>
+
+            <div class="tov-issue">
+              <div class="tov-q">«помочь вашему бренду выйти на новый уровень»</div>
+              <div class="tov-why"><b>Клише без обещания.</b> «Новый уровень» — измерения нет. Journey всегда обещает конкретные результаты, а не «уровни».</div>
+              <div class="tov-fix"><b>Как стоит:</b> «Цель запуска — 8 публикаций в профильных изданиях и 12% узнаваемости в Москве за квартал.»</div>
+            </div>
+
+            <div class="tov-issue">
+              <div class="tov-q">«трендсеттеры индустрии красоты»</div>
+              <div class="tov-why"><b>Стоп-слово «трендсеттер»</b> + само­похвала. Эталон Atelier Vasiliev показывает как такое заменить — наблюдением, а не оценкой.</div>
+              <div class="tov-fix"><b>Как стоит:</b> убрать. Лучшее доказательство экспертности — кейсы в подвале письма, а не эпитеты в шапке.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: МЕТРИКИ ==================== -->
+    <section class="view" id="view-metrics">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Метрики</h1>
+          <div class="view-sub">Базовая линия снята до внедрения. Прошло 6 месяцев.</div>
+        </div>
+        <div class="toolbar">
+          <button class="btn">Экспорт</button>
+          <button class="btn">Период: 6 мес</button>
+        </div>
+      </div>
+
+      <div class="grid cols-4" style="margin-bottom:18px">
+        <div class="kpi">
+          <div class="kpi-label">Часы лидера на отчёты</div>
+          <div class="kpi-val">3 ч / мес</div>
+          <div class="kpi-delta">было 18 ч (-83%)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Вопросов к лидеру</div>
+          <div class="kpi-val">11 / нед</div>
+          <div class="kpi-delta">было 47 (-77%)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Просроченных задач</div>
+          <div class="kpi-val">4 / мес</div>
+          <div class="kpi-delta">было 19 (-79%)</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Подготовка ко встрече</div>
+          <div class="kpi-val">18 мин</div>
+          <div class="kpi-delta">было 120 мин (-85%)</div>
+        </div>
+      </div>
+
+      <div class="grid cols-2">
+        <div class="mchart">
+          <h4>Часы лидера на операционку — по месяцам</h4>
+          <div class="bars">
+            <div class="bcol"><div class="b" style="height:80%"><i style="height:100%"></i></div><div class="v">62</div><div class="l">окт</div></div>
+            <div class="bcol"><div class="b" style="height:75%"><i style="height:100%"></i></div><div class="v">58</div><div class="l">ноя</div></div>
+            <div class="bcol"><div class="b" style="height:60%"><i style="height:100%"></i></div><div class="v">46</div><div class="l">дек</div></div>
+            <div class="bcol"><div class="b" style="height:50%"><i style="height:100%"></i></div><div class="v">38</div><div class="l">янв</div></div>
+            <div class="bcol"><div class="b" style="height:38%"><i style="height:100%"></i></div><div class="v">29</div><div class="l">фев</div></div>
+            <div class="bcol"><div class="b" style="height:28%"><i style="height:100%"></i></div><div class="v">21</div><div class="l">мар</div></div>
+          </div>
+        </div>
+
+        <div class="mchart">
+          <h4>% материалов прошедших TOV с 1-го раза</h4>
+          <div class="bars">
+            <div class="bcol"><div class="b" style="height:32%"><i style="height:100%"></i></div><div class="v">28%</div><div class="l">окт</div></div>
+            <div class="bcol"><div class="b" style="height:38%"><i style="height:100%"></i></div><div class="v">34%</div><div class="l">ноя</div></div>
+            <div class="bcol"><div class="b" style="height:46%"><i style="height:100%"></i></div><div class="v">42%</div><div class="l">дек</div></div>
+            <div class="bcol"><div class="b" style="height:58%"><i style="height:100%"></i></div><div class="v">51%</div><div class="l">янв</div></div>
+            <div class="bcol"><div class="b" style="height:68%"><i style="height:100%"></i></div><div class="v">59%</div><div class="l">фев</div></div>
+            <div class="bcol"><div class="b" style="height:78%"><i style="height:100%"></i></div><div class="v">66%</div><div class="l">мар</div></div>
+          </div>
+        </div>
+
+        <div class="mchart">
+          <h4>Просроченных задач — по месяцам</h4>
+          <div class="bars">
+            <div class="bcol"><div class="b" style="height:80%"><i style="height:100%"></i></div><div class="v">19</div><div class="l">окт</div></div>
+            <div class="bcol"><div class="b" style="height:72%"><i style="height:100%"></i></div><div class="v">17</div><div class="l">ноя</div></div>
+            <div class="bcol"><div class="b" style="height:50%"><i style="height:100%"></i></div><div class="v">12</div><div class="l">дек</div></div>
+            <div class="bcol"><div class="b" style="height:38%"><i style="height:100%"></i></div><div class="v">9</div><div class="l">янв</div></div>
+            <div class="bcol"><div class="b" style="height:25%"><i style="height:100%"></i></div><div class="v">6</div><div class="l">фев</div></div>
+            <div class="bcol"><div class="b" style="height:18%"><i style="height:100%"></i></div><div class="v">4</div><div class="l">мар</div></div>
+          </div>
+        </div>
+
+        <div class="mchart">
+          <h4>«Я работаю над агентством, а не внутри» (1–10)</h4>
+          <div class="bars">
+            <div class="bcol"><div class="b" style="height:30%"><i style="height:100%"></i></div><div class="v">3</div><div class="l">окт</div></div>
+            <div class="bcol"><div class="b" style="height:30%"><i style="height:100%"></i></div><div class="v">3</div><div class="l">ноя</div></div>
+            <div class="bcol"><div class="b" style="height:50%"><i style="height:100%"></i></div><div class="v">5</div><div class="l">дек</div></div>
+            <div class="bcol"><div class="b" style="height:60%"><i style="height:100%"></i></div><div class="v">6</div><div class="l">янв</div></div>
+            <div class="bcol"><div class="b" style="height:70%"><i style="height:100%"></i></div><div class="v">7</div><div class="l">фев</div></div>
+            <div class="bcol"><div class="b" style="height:80%"><i style="height:100%"></i></div><div class="v">8</div><div class="l">мар</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW: AI-ПАРТНЁР ==================== -->
+    <section class="view" id="view-chat">
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">AI-партнёр</h1>
+          <div class="view-sub">Знает все проекты, переписку, базу знаний и историю решений. Думает в логике Journey.</div>
+        </div>
+      </div>
+
+      <div class="chat">
+        <div class="chat-stream" id="chat-stream">
+          <div class="msg ai">
+            Доброе утро, Алексей. По проектам пока ничего срочного сверх того, что уже на главной. Если нужно — могу разобрать аномалию по Lumen, подготовиться к питчу Vento или обсудить идею «честных кейсов провалов», которую вы сохранили утром.
+          </div>
+        </div>
+        <div class="suggestions">
+          <button class="sug" onclick="ask('Что нам делать с Lumen — почему 6 итераций?')">Что с Lumen?</button>
+          <button class="sug" onclick="ask('Подготовь меня к питчу Vento')">Питч Vento</button>
+          <button class="sug" onclick="ask('Как загружена Дарья на этой неделе?')">Загрузка Дарьи</button>
+          <button class="sug" onclick="ask('Идея для рубрики «честные кейсы провалов» — раскрути')">Идея «честные кейсы»</button>
+          <button class="sug" onclick="ask('Какие проекты в рисках?')">Что в рисках?</button>
+        </div>
+        <div class="chat-input">
+          <input id="chat-input" placeholder="Спросите что угодно про проекты, команду, базу знаний…" onkeydown="if(event.key==='Enter') ask(this.value)"/>
+          <button class="btn primary" onclick="ask(document.getElementById('chat-input').value)">Спросить</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  // ---------- Navigation ----------
+  const views = {
+    home:'Сегодня',
+    inbox:'Входящий поток',
+    projects:'Проекты',
+    team:'Команда',
+    meetings:'Встречи',
+    kb:'База знаний',
+    tov:'TOV-проверка',
+    metrics:'Метрики',
+    chat:'AI-партнёр'
+  };
+  function go(name){
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    const view = document.getElementById('view-'+name);
+    if(view) view.classList.add('active');
+    const nav = document.querySelector('.nav-item[data-view="'+name+'"]');
+    if(nav) nav.classList.add('active');
+    document.getElementById('bc1').textContent = views[name] || name;
+    window.scrollTo({top:0});
+  }
+  document.querySelectorAll('.nav-item').forEach(item=>{
+    item.addEventListener('click',()=>go(item.dataset.view));
+  });
+
+  // ---------- Project switcher ----------
+  const projects = {
+    nordic:null,
+    lumen:{
+      tag:'<span class="tag danger">аномалия</span>',
+      tagHead:'<span class="tag danger">6-я итерация</span><span class="muted small">Дедлайн 02.04</span>',
+      title:'Lumen Cosmetics — SMM + контент-стратегия',
+      sub:'Команда: Дарья, Михаил · Аккаунт: Сергей · Бюджет: 850к ₽/мес · Стартовали 02.01',
+      stage:'Концепт постинга',
+      open:'4',
+      iter:'6 из ~3 нормы',
+      touch:'31 за месяц',
+      timeline:[
+        ['danger','сегодня','Анастасия (Lumen) запросила 3-й вариант концепта вместо 2 → бюджетный риск'],
+        ['warn','22.03','Возвращён 5-й концепт на доработку — клиент «не чувствует бренд»'],
+        ['','19.03','Дарья переделала визуальный ряд по замечаниям'],
+        ['','15.03','Возвращён 4-й концепт'],
+        ['ok','02.01','Кикофф · клиент: Анастасия, Олег'],
+      ],
+      decisions:[
+        ['TOV — «понятная Корея»','«Не «уникальная корейская косметика», а понятный человеку рассказ. Без снобизма. Без слова «инновационный».»','15.01','Михаил'],
+        ['Формат постинга — серии по 3','«Бренд новый для аудитории. Один пост ничего не решает — нужны серии по 3 поста: вопрос → разбор → продукт.»','22.01','Дарья'],
+      ],
+      questions:[
+        ['Финал концепта постинга','ждём от: Анастасия (Lumen) · 1 день','warn'],
+        ['Кто из инфлюенсеров — Маша Ефросинина или Лера Кудрявцева','к 27.03','warn'],
+        ['Бюджет на тест в апреле','к 30.03',''],
+        ['Замер NPS аудитории','решить с клиентом',''],
+      ],
+      risk:{
+        title:'6 итераций при норме 3 — бриф собран неполно',
+        desc:'По 8 похожим проектам в категории «бьюти» нормально 2-3 итерации. На 4-й уже сигнал. На 6-й — это не правки концепта, это переоткрытие брифа. Рекомендую назначить встречу с Анастасией без концепта, только с вопросами: что для неё «чувствовать бренд». Это спасёт следующие 2 недели работы.'
+      }
+    },
+    vento:{
+      tag:'<span class="tag ok">на треке</span>',
+      tagHead:'<span class="tag ok">питч завтра</span><span class="muted small">25.03 · 11:00</span>',
+      title:'Vento Hotels — запуск нового отеля в Сочи',
+      sub:'Команда: Ольга, Иван, Сергей · Бюджет: 2.2 млн ₽ · Стартовали 28.02',
+      stage:'Подготовка к питчу',
+      open:'3',
+      iter:'2 (норма)',
+      touch:'18 за месяц',
+      timeline:[
+        ['accent','сегодня','Досье к питчу 25.03 готово — открыть в разделе «Встречи»'],
+        ['ok','22.03','Сдан финальный концепт «Тихое море»'],
+        ['ok','18.03','Сформирован медиа-план: 18 СМИ, 4 партнёрства'],
+        ['','12.03','Промежуточная встреча со Светланой Громовой (CEO)'],
+        ['','28.02','Кикофф'],
+      ],
+      decisions:[
+        ['Концепт «Тихое море»','«Не продаём роскошь, продаём паузу — формулировка Светланы из брифа.»','11.03','Ольга'],
+        ['Без 40 слайдов на питче','«Клиент явно сказал — не хочет читать презентации. Идём рассказывать.»','13.03','Алексей'],
+        ['Бюджет +18% против прошлого','«Расширили медиа с 11 до 18 СМИ + 4 партнёрства — это не наценка, это другой охват.»','20.03','Сергей'],
+      ],
+      questions:[
+        ['Уровень инфлюенсеров (A или B)','спросить на питче 25.03',''],
+        ['Когда финализируется визуал отеля','зависит от Vento',''],
+        ['Кто публичное лицо запуска','спросить на питче',''],
+      ],
+      risk:{
+        title:'Бюджет +18% — клиент может качнуться',
+        desc:'Готовьте на питче не оборону, а нарратив: «вы хотели не корпоративно — поэтому +4 партнёрства, мы расширили личные истории». Это в вашей логике, я подсмотрела похожий ход в кейсе Atelier 2024.'
+      }
+    },
+    atelier:{
+      tag:'',
+      tagHead:'<span class="tag">в работе</span><span class="muted small">Дедлайн 18.04</span>',
+      title:'Atelier Vasiliev — концепт сайта + презентация для партнёров',
+      sub:'Команда: Анна, Михаил · Аккаунт: Сергей · Бюджет: 980к ₽ · Стартовали 03.03',
+      stage:'Сбор референсов и копи',
+      open:'2',
+      iter:'1',
+      touch:'9 за месяц',
+      timeline:[
+        ['','22.03','Михаил сдал черновик копи — на ревью у Ольги'],
+        ['ok','15.03','Согласован визуальный референс — «мастерская, не магазин»'],
+        ['','03.03','Кикофф · клиент: Виктор Васильев'],
+      ],
+      decisions:[
+        ['Сайт не каталог, а лонгрид','«Atelier — это про процесс и руки мастера, а не про SKU. Лонгрид, а не каталожная сетка.»','08.03','Виктор + Алексей'],
+      ],
+      questions:[
+        ['Кто пишет историю мастерской — мы или Виктор лично','к 28.03',''],
+        ['Бюджет на фотосессию','к 02.04',''],
+      ],
+      risk:null
+    },
+    greenlab:{
+      tag:'',
+      tagHead:'<span class="tag">в работе</span><span class="muted small">Перенос встречи на чт</span>',
+      title:'GreenLab Foods — контент-стратегия на год',
+      sub:'Команда: Дарья, Катя · Аккаунт: Сергей · Бюджет: 650к ₽/мес · Стартовали 15.01',
+      stage:'Контент-план Q2',
+      open:'1',
+      iter:'2',
+      touch:'22 за месяц',
+      timeline:[
+        ['','сегодня','Иван перенёс встречу на чт по просьбе клиента'],
+        ['ok','19.03','Утверждён рубрикатор Q2 — 6 рубрик'],
+        ['','15.01','Кикофф'],
+      ],
+      decisions:[],
+      questions:[['Партнёрство с диетологом — кто из 3 кандидатов','к 28.03','']],
+      risk:null
+    },
+    mediart:{
+      tag:'',
+      tagHead:'<span class="tag">старт</span><span class="muted small">Дедлайн 30.04</span>',
+      title:'MediArt Gallery — PR-сопровождение весенней выставки',
+      sub:'Команда: Иван, Михаил, Катя · Аккаунт: Сергей · Бюджет: 540к ₽ · Стартовали 18.03',
+      stage:'Подбор СМИ',
+      open:'3',
+      iter:'1',
+      touch:'7 за месяц',
+      timeline:[
+        ['warn','сегодня','Михаил: черновик пресс-релиза вернулся с 2 правками по TOV'],
+        ['','18.03','Кикофф'],
+      ],
+      decisions:[],
+      questions:[
+        ['Список 8 СМИ для рассылки','ждём от Кати · 25.03',''],
+        ['Дата пресс-показа','с клиентом',''],
+      ],
+      risk:null
+    }
+  };
+
+  // The default Nordic Spa view is rendered statically in HTML.
+  // For other projects, we re-render the right panel.
+  document.querySelectorAll('.proj-row').forEach(row=>{
+    row.addEventListener('click',()=>{
+      document.querySelectorAll('.proj-row').forEach(r=>r.classList.remove('active'));
+      row.classList.add('active');
+      const id = row.dataset.proj;
+      if(id === 'nordic'){ location.hash='nordic'; renderNordic(); return; }
+      renderProject(id);
+    });
+  });
+
+  function renderProject(id){
+    const p = projects[id];
+    if(!p) return;
+    const detail = document.getElementById('project-detail');
+    const timelineHTML = p.timeline.map(t=>`
+      <div class="tl-item ${t[0]}">
+        <div class="tl-time">${t[1]}</div>
+        <div class="tl-text">${t[2]}</div>
+      </div>`).join('');
+    const decisionsHTML = p.decisions.length ? p.decisions.map(d=>`
+      <div class="kb-doc">
+        <h4>${d[0]}</h4>
+        <div class="kb-snip">${d[1]}</div>
+        <div class="kb-meta"><span>${d[2]}</span>·<span>${d[3]}</span></div>
+      </div>`).join('') : '<div class="muted small">Пока решений не зафиксировано</div>';
+    const questionsHTML = p.questions.length ? p.questions.map(q=>`
+      <div class="row" style="border:1px solid var(--border);border-radius:10px;padding:12px 14px">
+        <div style="flex:1"><b>${q[0]}</b><div class="sub muted small">${q[1]}</div></div>
+        ${q[2]?`<span class="tag ${q[2]}">${q[2]==='warn'?'скоро':q[2]==='danger'?'блок':''}</span>`:''}
+      </div>`).join('') : '<div class="muted small">Открытых вопросов нет</div>';
+    const riskHTML = p.risk ? `
+      <hr class="sep"/>
+      <div class="micro" style="margin-bottom:8px">Риски — что я заметила</div>
+      <div class="attn warn"><div class="severity"></div>
+        <div class="attn-body">
+          <h4 class="attn-title">${p.risk.title}</h4>
+          <div class="attn-desc">${p.risk.desc}</div>
+        </div>
+      </div>` : '';
+    detail.innerHTML = `
+      <div class="project-hero">
+        <div class="hstack" style="margin-bottom:6px">${p.tagHead}</div>
+        <h2 class="p-title">${p.title}</h2>
+        <div class="p-sub">${p.sub}</div>
+        <div class="p-stats">
+          <div class="p-stat"><div class="l">Этап</div><div class="v">${p.stage}</div></div>
+          <div class="p-stat"><div class="l">Открытых вопросов</div><div class="v">${p.open}</div></div>
+          <div class="p-stat"><div class="l">Итераций</div><div class="v">${p.iter}</div></div>
+          <div class="p-stat"><div class="l">Касаний с клиентом</div><div class="v">${p.touch}</div></div>
+        </div>
+      </div>
+      <div class="tabs">
+        <div class="tab active">Память</div>
+        <div class="tab">Решения</div>
+        <div class="tab">Команда</div>
+        <div class="tab">Файлы</div>
+        <div class="tab">Риски</div>
+      </div>
+      <div style="padding:22px 26px">
+        <div class="grid cols-2">
+          <div>
+            <div class="micro" style="margin-bottom:8px">События проекта</div>
+            <div class="timeline">${timelineHTML}</div>
+          </div>
+          <div>
+            <div class="micro" style="margin-bottom:8px">Решения с обоснованием</div>
+            <div class="stack">${decisionsHTML}</div>
+            <hr class="sep"/>
+            <div class="micro" style="margin-bottom:8px">Открытые вопросы (${p.questions.length})</div>
+            <div class="stack">${questionsHTML}</div>
+          </div>
+        </div>
+        ${riskHTML}
+      </div>`;
+  }
+
+  // Re-render Nordic to its original static (or rebuild from data)
+  const nordicHTML = document.getElementById('project-detail').innerHTML;
+  function renderNordic(){ document.getElementById('project-detail').innerHTML = nordicHTML; }
+
+  // ---------- TOV ----------
+  function runTov(){
+    document.getElementById('tov-result').classList.add('show');
+    document.getElementById('tov-result').scrollIntoView({behavior:'smooth',block:'start'});
+  }
+
+  // ---------- Chat ----------
+  const answers = {
+    'Что нам делать с Lumen — почему 6 итераций?':
+      'Если коротко: это не правки концепта, это переоткрытие брифа.\n\n• По 8 похожим проектам в категории «бьюти» нормально 2-3 итерации\n• На 4-й уже сигнал, на 6-й — клиент сам не знает что хочет\n• В переписке с Анастасией с 15.03 трижды повторяется фраза «не чувствую бренд» — это не про визуал, это про смысл\n\nЯ рекомендую: назначить встречу с Анастасией без концепта, с одним вопросом — «что для вас „чувствовать Lumen“». 60 минут разговора сэкономят 2 недели работы Дарьи. Это вы сами сделали с Atelier в 2024 — кейс в базе.',
+    'Подготовь меня к питчу Vento':
+      'Досье готово — открыть в разделе «Встречи».\n\nКлюч на завтра: Светлана не любит презентации, любит разговор. Заходите с тезиса «Тихое море — не продаём роскошь, продаём паузу» (её же формулировка из брифа). Бюджет +18% не оправдывайтесь — объясните через расширение медиа.\n\nУязвимое место: event-кейтеринг не закрыт. Готовый ответ: «работаем с проверенными партнёрами в Сочи, выберем под сезон». Слабые места собрала отдельно в досье — посмотрите перед встречей.',
+    'Как загружена Дарья на этой неделе?':
+      'Дарья: загрузка 96%, состояние 6/10. Это пик.\n\nСимптомы перегрузки: 5 вечерних сообщений на прошлой неделе, отвечала в 23:40 по Lumen.\n\nПричина: 4 параллельных проекта (Lumen, Vento, GreenLab, MediArt) и Lumen съедает её больше всех — те самые 6 итераций.\n\nЕсли разморозим Lumen встречей с клиентом — её загрузка упадёт до 75% автоматически. Это самый быстрый ход.',
+    'Идея для рубрики «честные кейсы провалов» — раскрути':
+      'Идея сильная и в TOV Journey — мы и так пишем без глянца. Развёртка:\n\n• Формат: один пост = один кейс который не получился + почему. Не «мы облажались хи-хи», а разбор: что пошло не так, что узнали, что теперь делаем иначе\n• 8-10 кейсов из вашего архива подходят — Atelier с задержкой, ребрендинг 2023 который не приняли, etc.\n• Эффект: дифференциация от агентств которые «лучшие на рынке». Никто так не делает\n\nРиск: некоторые клиенты могут узнать себя. Решение: 6 месяцев молчания между событием и публикацией + анонимизация.\n\nХотите — соберу 5 готовых драфтов в TOV Journey за день.',
+    'Какие проекты в рисках?':
+      'Сейчас два:\n\n1. Lumen — 6 итераций при норме 3. Бюджетный риск + риск отношений. Главное действие: встреча с клиентом без концепта.\n\n2. Nordic Spa — заблокирована на согласовании 2 дня. Питч 28.03 под угрозой. Главное действие: вы лично пишете Анастасии сегодня (как с Atelier в 2024).\n\nОстальные 4 проекта на треке.'
+  };
+  function ask(q){
+    if(!q || !q.trim()) return;
+    const stream = document.getElementById('chat-stream');
+    const inp = document.getElementById('chat-input');
+    const u = document.createElement('div'); u.className='msg user'; u.textContent=q;
+    stream.appendChild(u);
+    setTimeout(()=>{
+      const a = document.createElement('div'); a.className='msg ai';
+      const text = answers[q] || 'Поняла. Дайте секунду — соберу ответ из памяти проектов и базы знаний.\n\n(Это прототип. В рабочей версии здесь будет ответ от AI-агента с цитатами из переписки, документов и истории решений.)';
+      a.innerText = text;
+      const src = document.createElement('div'); src.className='src';
+      src.textContent = 'Источники: память проектов · переписка · база знаний · история решений';
+      a.appendChild(src);
+      stream.appendChild(a);
+      stream.scrollTop = stream.scrollHeight;
+    }, 250);
+    inp.value='';
+    stream.scrollTop = stream.scrollHeight;
+  }
+
+  // ---------- KB filter ----------
+  document.querySelectorAll('.kb-cat').forEach(c=>{
+    c.addEventListener('click',()=>{
+      document.querySelectorAll('.kb-cat').forEach(x=>x.classList.remove('active'));
+      c.classList.add('active');
+    });
+  });
+
+  // ---------- Tabs (cosmetic) ----------
+  document.addEventListener('click',(e)=>{
+    if(e.target.classList.contains('tab')){
+      const p = e.target.parentElement;
+      p.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+      e.target.classList.add('active');
+    }
+  });
+
+  // Inbox category toggle (cosmetic)
+  document.querySelectorAll('.ibx-cat').forEach(c=>{
+    c.addEventListener('click',()=>{
+      document.querySelectorAll('.ibx-cat').forEach(x=>x.style.background='var(--surface)');
+      c.style.background='var(--accent-soft)';
+    });
+  });
+</script>
+</body>
+</html>
